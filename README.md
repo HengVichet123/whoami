@@ -4,6 +4,37 @@ My room, in 3D. Look around, click on things, and get to know me from them.
 
 **Live:** https://hengvichet123.github.io/whoami/ (made for a computer; a phone version comes later)
 
+![The desk at night](docs/screenshots/desk.jpg)
+
+**The desk.** Watch a trailer or play music on the TV, change the lights with the small round controller, and ask the right monitor a question about me.
+
+## Look around
+
+| The AR glasses | My apps |
+|---|---|
+| ![The AR glasses](docs/screenshots/glasses.jpg) | ![My apps](docs/screenshots/apps.jpg) |
+| They lie on the desk. Put them on, and things in the room tell their story as holograms. | The middle monitor shows the apps I built, with links to try them. |
+
+| The living room | The cat |
+|---|---|
+| ![The living room](docs/screenshots/living.jpg) | ![The cat](docs/screenshots/cat.jpg) |
+| Click a place to walk there. Click the sofa to sit down. | Click it to come closer, then pet it. It meows and purrs. |
+
+| Chess | Rooftop Cat |
+|---|---|
+| ![Chess](docs/screenshots/chess.jpg) | ![Rooftop Cat](docs/screenshots/game.jpg) |
+| Play against Stockfish, on easy, medium or hard. My pieces are only visible through the glasses. | Pick up the controller on the coffee table and jump from roof to roof. |
+
+| The whole home | The bedroom |
+|---|---|
+| ![The whole home](docs/screenshots/map.jpg) | ![The bedroom](docs/screenshots/bed.jpg) |
+| The disc on the drawers shows every room as a small hologram. Turn it, zoom in, move it. | Turn off the light and only the sleeping light stays on. The picture over the bed can change. |
+
+| The bathroom | The kitchen |
+|---|---|
+| ![The bathroom](docs/screenshots/bath.jpg) | ![The kitchen](docs/screenshots/kitchen.jpg) |
+| The tap, the shower and the bathtub all run. The curtain closes. | Open the fridge, turn on the stove, start the washing machine. |
+
 ## Run it
 
 ```sh
@@ -11,7 +42,8 @@ npm install
 npm run dev
 ```
 
-## Change what the room says
+<details>
+<summary><b>Where to change things in the code</b></summary>
 
 - **Words:** `src/stories.ts`. One entry per thing in the room.
 - **3D pieces that pop up:** `src/Hologram.tsx`
@@ -34,6 +66,8 @@ npm run dev
 - **The chess game:** `src/ChessTable.tsx` (board and pieces), `src/engine.ts` (how strong it plays)
 
 For testing, add `?open=shelf` to open one story, `?glasses=1` to start with the glasses on, or `?hour=21` to set the time of day. With `npm run dev`, `?person=1` puts a 1.70 m figure next to the desk to check sizes.
+
+</details>
 
 ## Credits
 
