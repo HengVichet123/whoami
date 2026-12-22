@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { Hotspot } from './Hotspot'
+import { TOUCH } from './touch'
 import { Zone, type Area } from './Rooms'
 
 /* The AR glasses are a real thing: SyncGlass, the pair from my XR talk (syncglass_render_blender.py, exported as it is). Their front is -z. They lie where the visitor took them off, and a click puts them on; only then the digital things show.
@@ -47,5 +48,5 @@ function Frame({ lens, worn }: { worn: boolean; lens: React.MutableRefObject<THR
     o.traverse((x) => { const m = x as THREE.Mesh; if (!m.isMesh) return; const n = (m.material as THREE.Material).name; m.material = parts[n] ?? parts.alu; m.castShadow = n !== 'glass'; m.raycast = ray })
     return o
   }, [scene, lens, ray])
-  return <><primitive object={obj} /><mesh position={[0, 0.03, 0]} raycast={ray}><boxGeometry args={[0.19, 0.09, 0.19]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh></> // a wider place to click
+  return <><primitive object={obj} /><mesh position={[0, 0.03, 0]} raycast={ray}><boxGeometry args={TOUCH ? [0.27, 0.12, 0.27] : [0.19, 0.09, 0.19]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh></> // a wider place to click
 }

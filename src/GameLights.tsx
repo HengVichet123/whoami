@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
-import { Hotspot } from './Hotspot'
-import { useLight } from './Screens'
+import { Hotspot, Reach } from './Hotspot'
+import { TOUCH } from './touch'
+import { Panel3, useLight } from './Screens'
 import { flow, rgb, SETS, STEPS, U, useRGB } from './rgb'
 import { music } from './music'
 
@@ -117,14 +118,14 @@ function Puck() {
   return (
     <group position={[0, 0.76, -1.94]}>
       <Hotspot id="rgb" hint="" act={rgb.next}>
+        {TOUCH && <Reach size={[0.24, 0.09, 0.2]} />}
         <mesh position={[0, 0.014, 0]} castShadow><cylinderGeometry args={[0.068, 0.074, 0.028, 56]} /><meshStandardMaterial color="#121317" roughness={0.3} metalness={0.5} /></mesh>
         <mesh position={[0, 0.0285, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.034, 40]} /><Lit own kind="tube" b={[0.4, 0]} p={0.3} /></mesh>
         <mesh position={[0, 0.03, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.057, 0.005, 10, 64]} /><Lit own kind="tube" b={[1, 0]} /></mesh>
       </Hotspot>
       <Plane own kind="pool" at={[0, 0.0025, 0]} turn={[-Math.PI / 2, 0, 0]} size={[0.8, 0.42]} />
       {light.show && (
-        <Html transform position={[0, 0.68, 0.02]} distanceFactor={(0.5 * 400) / 200} zIndexRange={[18, 14]}>
-          <div className="lit" style={{ width: 200 }} {...light.panel}>
+        <Panel3 at={[0, 0.68, 0.02]} near={[0, 0.5, 0.02]} m={0.5} px={200} light={light.panel}>
             {SETS.map((s, k) => <button key={s.name} type="button" aria-pressed={k === i} onClick={() => rgb.pick(k)}><span className="dots" style={{ background: `linear-gradient(90deg, ${s.colors.join(', ')})` }} />{s.name}</button>)}
             {i >= 0 && (
               <div className="two">
@@ -135,8 +136,7 @@ function Puck() {
             )}
             <button type="button" aria-pressed={i < 0} onClick={() => rgb.pick(-1)}>All off</button>
             <button type="button" aria-pressed={night} onClick={rgb.night}>{night ? 'Back to real time' : 'Make it night'}</button>
-          </div>
-        </Html>
+        </Panel3>
       )}
     </group>
   )

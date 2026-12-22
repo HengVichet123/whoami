@@ -7,6 +7,8 @@ import { tv, useTV } from './tv'
 import { TRAILERS } from './trailers'
 import YouTube from './YouTube'
 import Game from './Game'
+import Near from './Near'
+import { TOUCH } from './touch'
 import { Hotspot, SpotCtx } from './Hotspot'
 import { Lit, Plane, Tube } from './GameLights'
 
@@ -24,7 +26,7 @@ function Page({ w, px, children, z, wait, dim = wait, sleep }: { w: number; px: 
 }
 /* controls made of light: they appear while the pointer is on the device or on the controls */
 export function useLight(id: string, wait: boolean) {
-  const { active, setActive, glasses } = useContext(SpotCtx)
+  const { active, setActive, glasses, touch } = useContext(SpotCtx)
   const [over, setOver] = useState(false), [on, setOn] = useState(false), [show, setShow] = useState(false) // on = pointer on the device's picture
   const can = glasses && !wait, want = can && (over || on || !!active?.startsWith(id))
   useEffect(() => {
@@ -32,11 +34,22 @@ export function useLight(id: string, wait: boolean) {
     const t = setTimeout(() => setShow(false), 500) // time to move from the device to its controls
     return () => clearTimeout(t)
   }, [want, can])
+  useEffect(() => { // a finger leaves the screen after every tap, so there the controls stay until a tap somewhere else
+    if (!touch) return
+    const f = (e: PointerEvent) => { if ((e.target as Element).closest?.<HTMLElement>('[data-light]')?.dataset.light !== id) { setOver(false); setOn(false) } }
+    window.addEventListener('pointerdown', f, true)
+    return () => window.removeEventListener('pointerdown', f, true)
+  }, [touch, id])
   return {
     show, can,
-    screen: { onPointerEnter: () => { if (can) { setOn(true); setActive(id) } }, onPointerLeave: () => { setOn(false); setActive((a) => (a === id ? null : a)) } },
-    panel: { onPointerEnter: () => { setActive(null); setOver(true) }, onPointerLeave: () => setOver(false), onPointerDown: stop, onPointerUp: stop, onPointerMove: stop, onClick: stop, onWheel: stop },
+    screen: { 'data-light': id, onPointerEnter: () => { if (can) { setOn(true); setActive(id) } }, onPointerLeave: () => { if (touch) return; setOn(false); setActive((a) => (a === id ? null : a)) } },
+    panel: { 'data-light': id, onPointerEnter: () => { setActive(null); setOver(true) }, onPointerLeave: () => { if (!touch) setOver(false) }, onPointerDown: stop, onPointerUp: stop, onPointerMove: stop, onClick: stop, onWheel: stop },
   }
+}
+/** a panel of light next to a device: part of the room on a computer, finger size on a phone. m = its width in metres, px = in pixels */
+export function Panel3({ at, turn, near, below, m, px, light, children }: { at: [number, number, number]; turn?: [number, number, number]; near: [number, number, number]; below?: boolean; m: number; px: number; light: object; children: ReactNode }) {
+  if (TOUCH) return <Near at={near} place={below ? 'below' : 'here'} z={[18, 14]}><div className={'lit wide' + (below ? ' below' : '')} {...light}>{children}</div></Near>
+  return <Html transform position={at} rotation={turn} distanceFactor={(m * 400) / px} zIndexRange={[18, 14]}><div className="lit" style={{ width: px }} {...light}>{children}</div></Html>
 }
 const dark = <meshStandardMaterial color="#15171b" roughness={0.45} metalness={0.2} />
 
@@ -133,7 +146,7 @@ function Menu() {
   )
 }
 export function TV({ wait }: { wait: boolean }) {
-  const s = useTV(), t = TRAILERS.find((x) => x.id === s.id), m = useMusic(), song = !t && !s.game && (s.tab === 'music' || m.playing), light = useLight('tv', wait)
+  const s = useTV(), t = TRAILERS.find((x) => x.id === s.id), m = useMusic(), song = !t && !s.game && (s.tab === 'music' || m.playing), light = useLight('tv', wait), { lean } = useContext(SpotCtx)
   const full = s.on && !t && !s.game && s.tab === 'music' && s.fill // the song fills the TV
   return (
     <group position={[2.9, 2.06, -0.6]} rotation={[0, -Math.PI / 2, 0]} scale={0.88}>{/* 73 inches */}
@@ -144,15 +157,14 @@ export function TV({ wait }: { wait: boolean }) {
         <mesh position={[0.86, -0.517, 0.0205]}><circleGeometry args={[0.005, 12]} /><meshBasicMaterial color={s.on ? '#7fd88f' : '#ff4a3d'} toneMapped={false} /></mesh>
       </Hotspot>
       <Page w={1.8} px={960} z={0.024} wait={wait || !light.can} dim={wait} sleep={wait}>
-        <section className={'dev tv' + (full ? ' full' : '')} aria-label="TV" {...light.screen} onClick={() => { if (t || full) tv.ok() }}>
+        <section className={'dev tv' + (full ? ' full' : '')} aria-label="TV" {...light.screen} onClickCapture={(e) => { if (lean && !s.game && !(t && s.playing)) { e.stopPropagation(); e.preventDefault(); lean('watch') } }} onClick={() => { if (t || full) tv.ok() }}>
           {s.on && (s.game ? <Game /> : t ? <YouTube key={t.id} id={t.id} title={`${t.name}, trailer`} controls={false} onReady={tv.ready} onInfo={tv.info} />
             : <Menu />)}
         </section>
       </Page>
       <Speaker />
       {light.show && (
-        <Html transform position={[1.22, 0, 0.05]} distanceFactor={(0.52 * 400) / 196} zIndexRange={[18, 14]}>
-          <div className="lit" style={{ width: 196 }} {...light.panel}>
+        <Panel3 at={[1.22, 0, 0.05]} below near={[0, -0.7, 0.05]} m={0.52} px={196} light={light.panel}>
             {s.on && <>
               {t && <button type="button" onClick={tv.ok}>{s.playing ? 'Pause' : 'Play'}</button>}
               {t && <button type="button" onClick={() => tv.step(1)}>Next trailer</button>}
@@ -164,8 +176,7 @@ export function TV({ wait }: { wait: boolean }) {
               {s.tab === 'music' && !t && !s.game && <button type="button" onClick={() => tv.filled(!full)}>{full ? 'All songs' : 'Fill the TV'}</button>}
             </>}
             <button type="button" onClick={tv.power}>{s.on ? 'Turn off' : 'Turn on'}</button>
-          </div>
-        </Html>
+        </Panel3>
       )}
       </group>
     </group>

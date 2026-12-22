@@ -1,3 +1,4 @@
+import { TOUCH } from './touch'
 import { Suspense, useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -24,7 +25,7 @@ export default function Pad({ held, take, drop }: { held: boolean; take: () => v
   })
   return (
     <group ref={g}>
-      <Hotspot id="game" hint="Play a game" label={[0, 0.12, 0]} act={held ? drop : take}>
+      <Hotspot id="game" hint="Play a game" label={[0, 0.12, 0]} act={() => { if (!held) take(); else if (!(TOUCH && pad.busy)) drop() }}>
         <Suspense fallback={null}><Model name="pad" position={[0, 0, -0.05]} rotation={[Math.PI / 2, 0, 0]} /></Suspense>
       </Hotspot>
     </group>

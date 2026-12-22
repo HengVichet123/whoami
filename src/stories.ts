@@ -16,6 +16,8 @@ export type Story = {
   look?: V3 // where they look, if not at the thing itself
   fromNarrow?: V3 // the same two on a phone
   lookNarrow?: V3
+  fromTouch?: V3 // and on a phone held sideways
+  lookTouch?: V3
 }
 
 /* The desk and the chess corner are built facing the wall at -z, then turned as one block onto their place in the room.
@@ -33,7 +35,7 @@ export const STORIES: Record<string, Story> = {
   },
   window: {
     id: 'window', hint: 'Whose room is this?', title: 'Hi, I’m Vichet.',
-    text: ['I’m from Cambodia, and I’m a master’s student at Toyohashi University of Technology in Japan.', 'This is my room. Click on anything you’re curious about.'],
+    text: ['I’m from Cambodia, and I’m a master’s student at Toyohashi University of Technology in Japan.', 'This is my digital room. Click on anything you’re curious about.'],
     piece: 'none', view: 'window', label: [0.4, 1.78, -2.5], at: [0.2, 1.75, -2.6], from: [0.5, 1.55, -0.3],
   },
   monitor: {
@@ -82,13 +84,13 @@ export const STORIES: Record<string, Story> = {
   },
   tv: {
     id: 'tv', hint: 'Watch a trailer', title: 'TV', text: [], piece: 'device', view: 'desk', label: [2.9, 2.6, -0.6], at: [2.95, 2.05, -0.6],
-    from: [1.48, 1.96, -0.42], look: [2.95, 1.99, -0.42],
+    from: [1.48, 1.96, -0.42], look: [2.95, 1.99, -0.42], fromNarrow: [0.45, 1.8, -0.6], lookNarrow: [2.95, 1.7, -0.6],
   },
   game: { // the controller is in the hand; played from the sofa
     id: 'game', hint: 'Play a game', title: 'Game', text: [], piece: 'device', view: 'right', label: [0, 0, 0], at: [2.95, 1.9, -0.6], from: [-0.9, 1.12, 1.78],
   },
   chess: {
     id: 'chess', hint: 'Fancy a game?', title: 'Chess', text: [], piece: 'chess', view: 'right', label: [2.6, 1.3, -0.4], at: chess(2.6, 0.74, -0.4),
-    from: chess(1.86, 1.59, -0.4), fromNarrow: chess(1.8, 1.67, -0.4), look: chess(2.8, 0.79, -0.4), lookNarrow: chess(2.65, 0.79, -0.4),
+    from: chess(1.86, 1.59, -0.4), look: chess(2.8, 0.79, -0.4), fromNarrow: chess(2.2, 1.55, -0.4), lookNarrow: chess(2.55, 0.76, -0.4), fromTouch: chess(2.38, 1.33, -0.21), lookTouch: chess(2.6, 0.77, -0.21),
   },
 }

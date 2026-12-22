@@ -147,3 +147,40 @@ body { background: #1d2230; font-family: Jost, system-ui, sans-serif; overflow: 
 .map-note { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 18px; border-radius: 4px; white-space: nowrap; font-size: 16px; color: #e4f7ff; background: rgba(6, 34, 58, 0.72); border-top: 2px solid #8edcff; }
 .map-note button { width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 17px; cursor: pointer; border-radius: 50%; } .map-note button:hover { background: rgba(142, 220, 255, 0.2); }
 .map-note button:focus-visible { outline: 3px solid #fff; }
+
+/* ---------- phones ---------- */
+.r3 { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.dev iframe.tap { pointer-events: auto; }
+.near { width: max-content; max-width: calc(100vw - 24px); max-height: calc(100dvh - 82px); overflow-y: auto; touch-action: pan-y; scrollbar-width: none; }
+.lit.wide { flex-flow: row wrap; gap: 9px; width: min(340px, calc(100vw - 24px)); padding: 12px; } .lit.wide > * { flex: 1 1 45%; } .lit.wide > .seek { flex-basis: 100%; }
+.lit.wide button { min-height: 50px; font-size: 18px; } .lit.wide .two { grid-template-columns: 1fr 44px 1fr; } .lit.wide .seek input { height: 44px; }
+.touch .holo { width: min(350px, calc(100vw - 24px)); } .touch .holo-hang { height: auto; }
+.touch .holo-links { gap: 10px; } .touch .holo-links a, .touch .holo-links button { min-height: 48px; padding: 13px 16px; font-size: 17px; }
+.touch .holo-x { width: 52px; height: 52px; top: 2px; right: 2px; font-size: 20px; }
+.touch .holo.chess { width: min(330px, calc(100vw - 24px)); padding: 14px 16px; } .touch .holo.chess p { margin: 0; } .touch .holo.chess .holo-links > * { flex: 1; padding: 10px 8px; }
+.touch .map-note button { width: 52px; height: 52px; font-size: 20px; }
+/* the TV seen from close by: 960 pixels of TV are about 390 pixels of phone */
+.touch .tabs { height: 128px; padding: 0; gap: 0; } .touch .tabs button { flex: 1; height: 128px; font-size: 46px; }
+.touch .tv-list { height: 412px; padding: 10px 22px; gap: 14px 16px; } .touch .tv-list button { font-size: 0; gap: 0; } .touch .tv-list .poster { aspect-ratio: auto; height: 184px; }
+.touch .now:not(.big) { display: none; }
+.touch .tv:not(.full) .now.big { visibility: hidden; } .touch .dev ol.songs { top: 140px; left: 20px; right: 20px; grid-template-columns: 1fr 1fr; gap: 10px; }
+.touch .songs button { height: 122px; background: #1a1f29; } .touch .songs .sel { background: #2f3747; } .touch .songs strong { font-size: 36px; } .touch .songs span { font-size: 26px; }
+@media (max-aspect-ratio: 1/1) {
+  /* the arrows are at the bottom, near the thumbs, and leave the room free */
+  .r3-turn.show { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: none; padding: 0 16px; }
+  .r3-hud { top: calc(16px + env(safe-area-inset-top)); left: 18px; } .r3-hud p { font-size: 16px; }
+  .r3-top { top: calc(16px + env(safe-area-inset-top)); right: 14px; max-width: calc(100vw - 150px); }
+  .pill { font-size: 15px; padding: 8px 14px; line-height: 1.2; } .pill svg { flex: none; }
+  .map-note { white-space: normal; width: min(86vw, 330px); font-size: 15px; } .map-note span { flex: 1; }
+}
+@media (max-height: 480px) { /* a phone held sideways */
+  .map-note { transform: translateY(-34px); }
+  .lit.wide.below { width: 200px; gap: 7px; padding: 9px; } .lit.wide.below > * { flex-basis: 40%; } .lit.wide.below > .two, .lit.wide.below > .seek { flex-basis: 100%; } .lit.wide.below button { min-height: 44px; font-size: 15px; padding: 4px; }
+  .touch .holo.chess { width: 262px; } .touch .holo.chess .holo-links button { font-size: 15px; padding: 8px 4px; }
+  .r3-hud h1 { font-size: 26px; } .r3-hud p { font-size: 14px; } .r3-chev { width: 46px; height: 46px; font-size: 30px; }
+  .r3-hud { left: calc(18px + env(safe-area-inset-left)); } .r3-top { right: calc(16px + env(safe-area-inset-right)); } .r3-turn-l.show { left: env(safe-area-inset-left); } .r3-turn-r.show { right: env(safe-area-inset-right); }
+}
+
+/* looking around: drag */
+body { cursor: grab; } .drag, .drag * { cursor: grabbing !important; user-select: none; }
+.r3 .lit, .r3 .holo, .r3 .r3-top { cursor: default; }

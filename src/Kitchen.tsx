@@ -16,10 +16,10 @@ const WA = 3.8, WB = 5.6 // the window
 const S = 0.8
 const X0 = 3.1, X1 = 6.3, Z0 = -2.6, Z1 = 2.8
 const TOP = 0.9, DEEP = 0.62 // height and depth of the worktop
-const enamel = <meshPhysicalMaterial color="#f4f2ed" roughness={0.3} clearcoat={0.5} />
+const enamel = <meshPhysicalMaterial color="#edebe6" roughness={0.3} clearcoat={0.5} />
 const gap = <meshStandardMaterial color="#bdbab4" roughness={0.8} /> // the shadow between the cupboards
-const front = <meshStandardMaterial color="#f1eee8" roughness={0.45} />
-const white = <meshStandardMaterial color="#f1eee8" roughness={0.5} />
+const front = <meshStandardMaterial color="#e6e3dd" roughness={0.45} />
+const white = <meshStandardMaterial color="#e6e3dd" roughness={0.5} />
 const oak = <meshStandardMaterial color="#b98d5f" roughness={0.6} />
 const steel = <meshStandardMaterial color="#c6cacf" metalness={0.25} roughness={0.35} />
 const stone = <meshStandardMaterial color="#dedbd4" roughness={0.28} />
@@ -32,7 +32,7 @@ function Fridge() {
   const [open, setOpen] = useState(false), door = useRef<THREE.Group>(null)
   const lamp = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f4f7fa', roughness: 0.4, emissive: '#e6f1ff', emissiveIntensity: 0 }), [])
   useFrame((_, dt) => { const g = door.current!; g.rotation.y += ((open ? -1.38 : 0) - g.rotation.y) * (1 - Math.exp(-dt * 5)); lamp.emissiveIntensity = Math.min(1, Math.abs(g.rotation.y) * 4) * 0.55 })
-  const shell = <meshStandardMaterial color="#f0eeea" roughness={0.35} />
+  const shell = <meshStandardMaterial color="#e8e6e1" roughness={0.35} />
   const inner = <primitive object={lamp} attach="material" />, H = FH - SPLIT, glass = <meshPhysicalMaterial color="#d6ecf5" transparent opacity={0.35} roughness={0.05} />
   const shelves = [SPLIT + 0.33, SPLIT + 0.62, SPLIT + 0.89]
   return (
@@ -205,7 +205,7 @@ const SecondLine = () => (
 )
 
 export default function Kitchen({ on }: { on: boolean }) {
-  const paint = <meshStandardMaterial color="#e9e6df" roughness={0.9} />, cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2, w = X1 - X0, d = Z1 - Z0, hint = on ? 'Turn the light off' : 'Turn the light on'
+  const paint = <meshStandardMaterial color="#dfdcd5" roughness={0.9} />, cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2, w = X1 - X0, d = Z1 - Z0, hint = on ? 'Turn the light off' : 'Turn the light on'
   const L = 0.17, R = Z1 + S, HX = 2.72 // worktop from L to R; the hob is at HX
   const still = useCallback((o: THREE.Object3D) => o.traverse((q) => { q.castShadow = false }), [])
   const units: [number, number][] = [[1.45, 2.02], [2.02, 2.42], [2.42, 3.02], [3.02, R]]
@@ -231,7 +231,7 @@ export default function Kitchen({ on }: { on: boolean }) {
       <group position={[X1, 0, -S]} rotation={[0, -Math.PI / 2, 0]}>
         <group position={[-0.2, 0, 0.02]}><Fridge /></group>
         {/* tiles between the worktop and the cupboards */}
-        <Tiles at={[(L + R) / 2, (TOP + 1.52) / 2, 0.004]} turn={[0, 0, 0]} size={[R - L, 1.52 - TOP]} tile={[0.2, 0.1]} c="#f3f1ec" line="#d8d5ce" rough={0.18} />
+        <Tiles at={[(L + R) / 2, (TOP + 1.52) / 2, 0.004]} turn={[0, 0, 0]} size={[R - L, 1.52 - TOP]} tile={[0.2, 0.1]} c="#ebe8e2" line="#cfccc5" rough={0.18} />
         {/* cupboards below, with a gap for the fingers under the worktop */}
         <Box at={[(1.45 + R) / 2, 0.05, 0.27]} size={[R - 1.45, 0.1, 0.5]}>{gap}</Box>
         <Box at={[(L + 1.45) / 2, 0.44, 0.02]} size={[1.45 - L, 0.86, 0.03]}>{gap}</Box><Box at={[(2.02 + R) / 2, 0.47, 0.28]} size={[R - 2.02, 0.74, 0.54]}>{gap}</Box>

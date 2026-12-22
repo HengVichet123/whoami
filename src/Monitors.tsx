@@ -1,10 +1,11 @@
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { TOUCH } from './touch'
 import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ANSWERS, find, type Answer } from './answers'
 import { bent } from './bend'
 import { Lit } from './GameLights'
-import { Hotspot, SpotCtx } from './Hotspot'
+import { Hotspot, Reach, SpotCtx } from './Hotspot'
 
 /* One button on the desk turns the three pictures on and off. */
 let awake = true
@@ -14,14 +15,16 @@ export function ScreenButton({ position }: { position: [number, number, number] 
   const on = useAwake()
   return (
     <group position={position}>
-      <Hotspot id="screens" hint={on ? 'Turn the monitors off' : 'Turn the monitors on'} label={[0, 0.12, 0]} act={() => { awake = !awake; watch.forEach((f) => f()) }}>
-        <mesh position={[0, 0.008, 0]} castShadow><cylinderGeometry args={[0.036, 0.039, 0.016, 48]} /><meshStandardMaterial color="#17191d" metalness={0.5} roughness={0.35} /></mesh>
-        <mesh position={[0, on ? 0.0175 : 0.0195, 0]} castShadow><cylinderGeometry args={[0.024, 0.025, 0.006, 40]} /><meshStandardMaterial color="#2c3037" metalness={0.6} roughness={0.3} /></mesh>
-        <mesh position={[0, 0.0165, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.0265, 0.031, 48]} /><meshBasicMaterial color={on ? '#6fe3ff' : '#7a2a22'} toneMapped={false} /></mesh>
-        {/* the sign for power */}
-        <group position={[0, on ? 0.0207 : 0.0227, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <mesh><ringGeometry args={[0.0085, 0.0105, 32, 1, Math.PI / 2 + 0.55, Math.PI * 2 - 1.1]} /><meshBasicMaterial color="#e9eef6" toneMapped={false} /></mesh>
-          <mesh position={[0, 0.0085, 0]}><planeGeometry args={[0.0022, 0.009]} /><meshBasicMaterial color="#e9eef6" toneMapped={false} /></mesh>
+      <Hotspot id="screens" hint={on ? 'Turn the monitors off' : 'Turn the monitors on'} label={[0, -0.05, 0.02]} act={() => { awake = !awake; watch.forEach((f) => f()) }}>
+        <Reach size={[0.06, 0.045, 0.02]} />
+        {/* small and round, under the right corner of the middle monitor */}
+        <mesh position={[0, 0.003, -0.008]} castShadow><boxGeometry args={[0.034, 0.03, 0.012]} /><meshStandardMaterial color="#101115" roughness={0.4} /></mesh>
+        <group rotation={[Math.PI / 2, 0, 0]} position={[0, 0, on ? -0.001 : 0.001]}>
+          <mesh><cylinderGeometry args={[0.0105, 0.0105, 0.005, 32]} /><meshStandardMaterial color="#2c3037" metalness={0.6} roughness={0.3} /></mesh>
+        </group>
+        <group position={[0, 0, on ? 0.002 : 0.004]}>
+          <mesh><ringGeometry args={[0.0046, 0.0061, 28, 1, Math.PI / 2 + 0.55, Math.PI * 2 - 1.1]} /><meshBasicMaterial color={on ? '#6fe3ff' : '#ff6a55'} toneMapped={false} /></mesh>
+          <mesh position={[0, 0.005, 0]}><planeGeometry args={[0.0015, 0.0055]} /><meshBasicMaterial color={on ? '#6fe3ff' : '#ff6a55'} toneMapped={false} /></mesh>
         </group>
       </Hotspot>
     </group>
@@ -46,10 +49,10 @@ export function Curved({ w, h, y, map, p, R = 3, children }: { w: number; h: num
 }
 
 /* The right monitor answers questions about me. The page is drawn on the curved screen; an unseen input takes the typing. */
-const W = 1000, H = 744, PAD = 48
+const W = 1000, H = 744, PAD = 48, CH = TOUCH ? 112 : 76 // CH = height of an answer button
 type Hit = { x: number; y: number; w: number; h: number; go: () => void }
 export function AskMonitor({ w, h, y, onSee }: { w: number; h: number; y: number; onSee: (id: string) => void }) {
-  const { story } = useContext(SpotCtx)
+  const { story, lean } = useContext(SpotCtx)
   const [text, setText] = useState(''), [said, setSaid] = useState<Answer | null | undefined>(undefined) // null = no answer known
   const [focus, setFocus] = useState(false), [caret, setCaret] = useState(true), [over, setOver] = useState(-1)
   const hits = useRef<Hit[]>([]), input = useRef<HTMLInputElement>(), live = useRef<HTMLDivElement>()
@@ -77,9 +80,9 @@ export function AskMonitor({ w, h, y, onSee }: { w: number; h: number; y: number
       g.fillStyle = '#0f141c'; g.fillRect(0, 0, W, H)
       const chip = (label: string, x: number, yy: number, go: () => void, strong = false) => {
         font(44); const cw = g.measureText(label).width + 52, on = over === list.length
-        g.beginPath(); g.roundRect(x, yy, cw, 76, 18); g.fillStyle = strong ? (on ? '#8fd0ff' : '#5cb8ff') : on ? '#2c3a4d' : '#1b2430'; g.fill()
+        g.beginPath(); g.roundRect(x, yy, cw, CH, 18); g.fillStyle = strong ? (on ? '#8fd0ff' : '#5cb8ff') : on ? '#2c3a4d' : '#1b2430'; g.fill()
         if (!strong) { g.lineWidth = 2.5; g.strokeStyle = on ? '#8fd0ff' : '#43546a'; g.stroke() }
-        g.fillStyle = strong ? '#06121f' : '#e8f1fa'; g.fillText(label, x + 26, yy + 53); list.push({ x, y: yy, w: cw, h: 76, go }); return cw
+        g.fillStyle = strong ? '#06121f' : '#e8f1fa'; g.fillText(label, x + 26, yy + CH / 2 + 15); list.push({ x, y: yy, w: cw, h: CH, go }); return cw
       }
       let yy = 128
       g.fillStyle = '#fff'
@@ -99,8 +102,8 @@ export function AskMonitor({ w, h, y, onSee }: { w: number; h: number; y: number
       let x = PAD
       const put = (label: string, go: () => void, strong = false) => {
         font(44); const cw = g.measureText(label).width + 52
-        if (x + cw > W - PAD) { x = PAD; yy += 92 }
-        if (yy + 76 > H - 150) return
+        if (x + cw > W - PAD) { x = PAD; yy += CH + 16 }
+        if (yy + CH > H - 140) return
         x += chip(label, x, yy, go, strong) + 16
       }
       if (!typing && said?.see) put('Show me', () => onSee(said.see!), true)
@@ -115,7 +118,7 @@ export function AskMonitor({ w, h, y, onSee }: { w: number; h: number; y: number
       if (focus && caret) { g.fillStyle = '#5cb8ff'; g.fillRect(PAD + 33 + (text ? g.measureText(shown).width : 0), fy + 20, 4, 48) }
       const on = over === list.length
       g.beginPath(); g.roundRect(W - PAD - 150, fy, 150, 88, 20); g.fillStyle = typing ? (on ? '#8fd0ff' : '#5cb8ff') : '#263242'; g.fill()
-      font(46, 600); g.fillStyle = typing ? '#06121f' : '#97a7b9'; g.fillText('Ask', W - PAD - 114, fy + 60); list.push({ x: W - PAD - 150, y: fy, w: 150, h: 88, go: () => submit.current() })
+      font(46, 600); g.fillStyle = typing ? '#06121f' : '#97a7b9'; g.fillText('Ask', W - PAD - 114, fy + 60); list.push({ x: W - PAD - 150, y: fy - (TOUCH ? 14 : 0), w: 150, h: 88 + (TOUCH ? 40 : 0), go: () => submit.current() })
       hits.current = list; map.needsUpdate = true
     }
     draw(); document.fonts?.ready.then(draw)
@@ -128,7 +131,7 @@ export function AskMonitor({ w, h, y, onSee }: { w: number; h: number; y: number
       <Curved w={w} h={h} y={y} map={map} p={0.7}>
         {(screen) => (
           <mesh geometry={screen} onPointerMove={(e) => setOver(at(e as unknown as ThreeEvent<MouseEvent>))} onPointerOut={() => setOver(-1)}
-            onClick={(e) => { if (story) return; const k = at(e); if (k >= 0) hits.current[k].go(); if (k < 0 || !typing) input.current?.focus({ preventScroll: true }) }}>
+            onClick={(e) => { if (story) return; if (lean) { lean('ask'); return } const k = at(e); if (k >= 0) hits.current[k].go(); if (TOUCH ? k < 0 && !!e.uv && e.uv.y < 0.22 : k < 0 || !typing) input.current?.focus({ preventScroll: true }) }}>
             <meshBasicMaterial map={map} toneMapped={false} />
           </mesh>
         )}

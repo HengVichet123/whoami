@@ -4,7 +4,7 @@ import { music } from './music'
 import type { Info, Send } from './YouTube'
 /* The TV. It keeps its state while the visitor walks around. id = the trailer that is on, null = the menu; sel = the marked one in the menu.
    The menu has two tabs, trailers and music; music plays from its own tab and goes on while you look at the trailers.
-   Two things control it: the real remote on the desk, and the light controls that the glasses show next to it. */
+   Two things control it: the real remote on the coffee table, and the light controls that the glasses show next to it. */
 type State = { on: boolean; tab: 'trailers' | 'music'; id: string | null; sel: number; playing: boolean; vol: number; game: boolean; fill: boolean } // fill = the song that plays has the whole TV, not only a corner of the list
 let s: State = { on: true, tab: 'trailers', id: null, sel: 0, playing: false, vol: 70, game: false, fill: false }
 let yt: Send | null = null

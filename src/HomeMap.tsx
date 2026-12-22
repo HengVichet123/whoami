@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
-import { Hotspot } from './Hotspot'
+import { Hotspot, SpotCtx } from './Hotspot'
 import { Beam, BLUE, Dim, time } from './light'
 
 /* The whole home as a small hologram. It is not a second model: it shows the rooms themselves (same shapes, same pictures),
@@ -124,20 +124,27 @@ export default function HomeMap({ onClose }: { onClose: () => void }) {
   const lines = useMemo(() => outlines(2.9), [])
   const u = useMemo(() => ({ dim: { value: 0 }, beam: { value: 0 }, apex: new THREE.Vector3(AT[0] - FLOOR[0], AT[1] + 0.02 - FLOOR[1], AT[2] - FLOOR[2]) }), [])
   // yaw, tilt, size, sideways, up: where the hand wants it, and where it is
-  const want = useRef([-0.45, 0.42, 1, 0, 0]), is = useRef([-1.6, 0.42, 1, 0, 0]), touched = useRef(false), t0 = useRef<number | null>(null)
+  const { narrow, touch } = useContext(SpotCtx), size = narrow ? 0.72 : 1
+  const want = useRef([-0.45, 0.42, size, 0, 0]), is = useRef([-1.6, 0.42, size, 0, 0]), touched = useRef(false), t0 = useRef<number | null>(null)
 
   useEffect(() => { const c = copyHome(scene); setHome(c.out); return c.free }, [scene])
   useEffect(() => { all.current?.traverse((o) => { if (o.renderOrder === 0 && !(o as THREE.Group).isGroup) o.renderOrder = 909 }) }, [])
   useEffect(() => {
     const el = gl.domElement; let from: [number, number, boolean] | null = null
     const lim = THREE.MathUtils.clamp
-    const down = (e: PointerEvent) => { if (e.target === el) { from = [e.clientX, e.clientY, e.button === 2 || e.shiftKey]; setHeld(true) } }
+    const fingers = new Map<number, [number, number]>() // two fingers: apart = closer, together with the hand = move
+    const pair = () => { const [a, b] = [...fingers.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }
+    const down = (e: PointerEvent) => { if (e.target === el) { if (e.pointerType === 'touch') fingers.set(e.pointerId, [e.clientX, e.clientY]); from = [e.clientX, e.clientY, e.button === 2 || e.shiftKey]; setHeld(true) } }
     const move = (e: PointerEvent) => {
       if (!from) return
+      if (fingers.size === 2 && fingers.has(e.pointerId)) {
+        const [d0, x0, y0] = pair(); fingers.set(e.pointerId, [e.clientX, e.clientY]); const [d1, x1, y1] = pair(), w = want.current; touched.current = true
+        w[2] = lim(w[2] * (d1 / Math.max(1, d0)), 0.5, 3.2); w[3] = lim(w[3] + (x1 - x0) * 0.0022, -0.7, 0.7); w[4] = lim(w[4] - (y1 - y0) * 0.0022, -0.4, 0.5); return
+      }
       const dx = e.clientX - from[0], dy = e.clientY - from[1], w = want.current; from[0] = e.clientX; from[1] = e.clientY; touched.current = true
       if (from[2]) { w[3] = lim(w[3] + dx * 0.0016, -0.7, 0.7); w[4] = lim(w[4] - dy * 0.0016, -0.4, 0.5) } else { w[0] += dx * 0.007; w[1] = lim(w[1] + dy * 0.006, -0.3, 1.15) }
     }
-    const up = () => { from = null; setHeld(false) }
+    const up = (e: PointerEvent) => { fingers.delete(e.pointerId); from = null; const rest = [...fingers.values()][0]; if (rest) from = [rest[0], rest[1], false]; else setHeld(false) }
     const wheel = (e: WheelEvent) => { if (e.target !== el) return; e.preventDefault(); touched.current = true; want.current[2] = lim(want.current[2] * Math.exp(-e.deltaY * 0.0012), 0.6, 3.2) }
     const menu = (e: Event) => e.preventDefault()
     el.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
@@ -174,7 +181,7 @@ export default function HomeMap({ onClose }: { onClose: () => void }) {
       </group>
       <Html position={[FLOOR[0], 0.45, -1.75]} center zIndexRange={[30, 20]}>
         <div className="map-note" role="dialog" aria-label="The whole home in 3D" onPointerDown={stop} onPointerUp={stop} onClick={stop}>
-          <span>Drag to turn · Scroll to come closer · Right-drag to move</span>
+          <span>{touch ? 'Drag to turn · Two fingers to zoom and move' : 'Drag to turn · Scroll to come closer · Right-drag to move'}</span>
           <button type="button" onClick={onClose} aria-label="Close">✕</button>
         </div>
       </Html>

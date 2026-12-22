@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, type SyntheticEvent } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode, type SyntheticEvent } from 'react'
+import Near from './Near'
+import { TOUCH } from './touch'
 import { useFrame } from '@react-three/fiber'
 import { Edges, Html, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
@@ -12,13 +14,14 @@ const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Camera pose for a story, and where its hologram floats (always inside the visitor's view). */
 export function pose(s: Story, narrow: boolean) {
-  const from = new THREE.Vector3(...((narrow && s.fromNarrow) || s.from)), at = new THREE.Vector3(...s.at)
+  const wide = TOUCH && !narrow // a phone held sideways: the words stand at the right side of the screen
+  const from = new THREE.Vector3(...((narrow && s.fromNarrow) || (wide && s.fromTouch) || s.from)), at = new THREE.Vector3(...s.at)
   const dir = at.clone().sub(from).normalize()
   if (narrow && !s.look) from.addScaledVector(dir, -0.25)
   const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize()
   const dist = from.distanceTo(at)
   const look = at.clone()
-  if (s.look) look.set(...((narrow && s.lookNarrow) || s.look))
+  if (s.look) look.set(...((narrow && s.lookNarrow) || (wide && s.lookTouch) || s.look))
   else if (narrow) look.y -= dist * 0.3
   else look.addScaledVector(right, dist * 0.32)
   const fwd = look.clone().sub(from).normalize()
@@ -26,13 +29,15 @@ export function pose(s: Story, narrow: boolean) {
   const up = new THREE.Vector3().crossVectors(r2, fwd)
   const holo = from.clone().addScaledVector(fwd, 0.8)
   if (narrow) holo.addScaledVector(up, -0.12)
+  else if (wide) holo.addScaledVector(r2, -0.02).addScaledVector(up, -0.14)
   else holo.addScaledVector(r2, 0.24)
   // faces the visitor, turned in a little like a page held out to them
   const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(r2, up, fwd.clone().negate()))
-    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), narrow ? 0 : -0.2))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), narrow || wide ? 0 : -0.2))
   return { from, look, holo, turn }
 }
 
+const Words = ({ at, children }: { at: [number, number, number]; children: ReactNode }) => (TOUCH ? <Near at={at} place="under" z={[30, 20]}>{children}</Near> : <Html transform position={at} distanceFactor={0.48} zIndexRange={[30, 20]}>{children}</Html>)
 const stop = (e: SyntheticEvent) => e.stopPropagation()
 export default function Hologram({ story, narrow, onClose, onPanel }: { story: Story; narrow: boolean; onClose: () => void; onPanel: () => void }) {
   const g = useRef<THREE.Group>(null)
@@ -64,7 +69,7 @@ export default function Hologram({ story, narrow, onClose, onPanel }: { story: S
           <PieceView piece={story.piece} />
         </group>
       )}
-      <Html transform position={[0, has ? 0.025 : 0.12, 0]} distanceFactor={0.48} zIndexRange={[30, 20]}>
+      <Words at={[0, has ? 0.025 : 0.12, 0]}>
         {/* clicks on the panel must not reach the room behind it */}
         <div className="holo-hang" onPointerEnter={onPanel} onPointerDown={stop} onPointerUp={stop} onPointerMove={stop} onClick={stop}>
         <section className="holo" role="dialog" aria-label={story.title}>
@@ -74,7 +79,7 @@ export default function Hologram({ story, narrow, onClose, onPanel }: { story: S
           {story.links && <div className="holo-links">{story.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noopener">{l.label}</a>)}</div>}
         </section>
         </div>
-      </Html>
+      </Words>
     </group>
     </group>
   )

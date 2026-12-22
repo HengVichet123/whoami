@@ -4,7 +4,7 @@ import { Html, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
 import { Plane } from './GameLights'
 import { Hotspot } from './Hotspot'
-import { useLight } from './Screens'
+import { Panel3, useLight } from './Screens'
 
 /* The digital picture over the bed. Add a picture: put the file in public/art and a line here; y = which part of a tall picture shows (0 = bottom, 1 = top).
    A click shows the next one, and after the last one the panel goes off. With the glasses on you can pick. It goes off and on with the light of the room; in the sleeping light only the glow behind it stays. */
@@ -27,12 +27,10 @@ export default function Panel({ at, turn, awake, soft }: { at: [number, number, 
         <Suspense fallback={null}><Screen i={i} on={on} /></Suspense>
       </Hotspot>
       {light.show && (
-        <Html transform position={[W / 2 + 0.36, 0, 0.12]} rotation={[0, 0.12, 0]} distanceFactor={(0.56 * 400) / 210} zIndexRange={[18, 14]}>
-          <div className="lit" style={{ width: 210 }} {...light.panel}>
+        <Panel3 at={[W / 2 + 0.36, 0, 0.12]} turn={[0, 0.12, 0]} below near={[0, -0.5, 0.05]} m={0.56} px={210} light={light.panel}>
             {PICS.map((p, k) => <button key={p.file} type="button" aria-pressed={on && k === i} onClick={() => { setI(k); setOn(true) }}>{p.name}</button>)}
             <button type="button" aria-pressed={!on} onClick={() => setOn(!on)}>{on ? 'Turn off' : 'Turn on'}</button>
-          </div>
-        </Html>
+        </Panel3>
       )}
     </group>
   )

@@ -1,8 +1,8 @@
 # whoami
 
-My room, in 3D. Look around, click on things, and get to know me from them.
+My digital room, in 3D. Look around, click on things, and get to know me from them.
 
-**Live:** https://hengvichet123.github.io/whoami/ (made for a computer; a phone version comes later)
+**Live:** https://hengvichet123.github.io/whoami/ (on a computer or a phone)
 
 ![The desk at night](docs/screenshots/desk.jpg)
 

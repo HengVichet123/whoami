@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import Near from './Near'
+import { TOUCH } from './touch'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { Edges, Html, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -172,7 +174,7 @@ export default function ChessTable({ playing, glasses, narrow, onClose }: { play
           <Opponent thinking={say === 'think'} mover={mover} active={playing} narrow={narrow} />
           {playing && (
             <group rotation={[0, Math.PI, 0]}>
-              <Html transform position={narrow ? [0, 0.1, 0.5] : [0.56, 0.24, -0.1]} rotation={narrow ? [-1.26, 0, 0] : [-0.55, -0.3, 0, 'YXZ']} distanceFactor={narrow ? 0.54 : 0.56} zIndexRange={[30, 20]}>
+              <Side>
                 <section className="holo chess" role="dialog" aria-label="Chess" onPointerDown={(e) => e.stopPropagation()}>
                   <button type="button" className="holo-x" onClick={onClose} aria-label="Leave the game">✕</button>
                   <h2 aria-live="polite">{SAY[say]}</h2>
@@ -185,7 +187,7 @@ export default function ChessTable({ playing, glasses, narrow, onClose }: { play
                     <button type="button" onClick={reset} disabled={!past.current.length && !promo}>New game</button>
                   </div>
                 </section>
-              </Html>
+              </Side>
             </group>
           )}
         </>
@@ -194,6 +196,8 @@ export default function ChessTable({ playing, glasses, narrow, onClose }: { play
   )
 }
 
+const Side = ({ children }: { children: ReactNode }) => (TOUCH ? <Near at={[0, 0.1, 0.4]} place="low" z={[30, 20]}>{children}</Near>
+  : <Html transform position={[0.56, 0.24, -0.1]} rotation={[-0.55, -0.3, 0, 'YXZ']} distanceFactor={0.56} zIndexRange={[30, 20]}>{children}</Html>)
 /* where a real piece stands when it is not on the board */
 const beside = (p: Piece): [number, number] => p.spare ? [-0.33, -0.15 + p.off * 0.056] : [p.off < 8 ? 0.325 : 0.376, ((p.off % 8) - 3.5) * 0.048]
 type On = (e: ThreeEvent<PointerEvent>) => void

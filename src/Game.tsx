@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { TOUCH } from './touch'
 import { line } from './purr'
 import { meow } from './meow'
 import { tv } from './tv'
@@ -6,7 +7,7 @@ import { tv } from './tv'
 /* The sample game on the TV: an orange cat runs over the roofs of the city at night. One button: jump, and once more in the air.
    Space, arrow up, a click on the screen, or the A / cross button of a real gamepad. Everything is drawn here, no files. */
 const W = 960, H = 540, FLOOR = 408, CAT = 210, G = 2300, JUMP = -800, KEY = 'whoami-cat-best'
-export const pad = { pressed: 0 } // when the button was last pressed: the controller in the hand follows
+export const pad = { pressed: 0, busy: false } // when the button was last pressed: the controller in the hand follows
 type Roof = { x: number; w: number; y: number; hue: number }
 type Thing = { x: number; y: number; kind: 'fish' | 'box' | 'bird'; got?: boolean; w: number; h: number }
 type Bit = { x: number; y: number; vx: number; vy: number; life: number; c: string }
@@ -129,7 +130,8 @@ export default function Game() {
         const score = Math.floor(far / 10) + fish * 10
         words(mode === 'ready' ? 'Rooftop Cat' : newBest ? `New best: ${score}` : String(score), W / 2, 205, 84)
         words(mode === 'ready' ? 'Jump over the gaps and catch the fish.' : newBest ? 'The cat is proud of you.' : `Best ${best}`, W / 2, 256, 31, 'rgba(255,255,255,.88)', 'center', 500)
-        words('Press space to jump, twice for a double jump', W / 2, 312, 27, '#ffd166', 'center', 500)
+        words(TOUCH ? 'Tap anywhere to jump, twice for a double jump' : 'Press space to jump, twice for a double jump', W / 2, 312, 27, '#ffd166', 'center', 500)
+        if (TOUCH) words('To stop, tap the controller', W / 2, 356, 27, 'rgba(255,255,255,.88)', 'center', 500)
       }
     }
     let raf = 0, last = performance.now(), rest = 0, held = false
@@ -142,9 +144,17 @@ export default function Game() {
     }
     raf = requestAnimationFrame(loop)
     const key = (e: KeyboardEvent) => { if (!['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) return; e.preventDefault(); if (!e.repeat) press() }
-    window.addEventListener('keydown', key); el.addEventListener('pointerdown', press)
+    window.addEventListener('keydown', key); 
+    // a finger does not aim: on a phone a tap anywhere jumps. busy = this tap belongs to the game, so the controller stays in the hands (see Pad)
+    const tap = (e: PointerEvent) => {
+      if ((e.target as Element).closest?.('button, a')) return
+      pad.busy = mode === 'run' || (mode === 'over' && performance.now() - ended < 700)
+      press()
+    }
+    const on: EventTarget = TOUCH ? window : el, hit = (TOUCH ? tap : press) as EventListener
+    on.addEventListener('pointerdown', hit)
     if (import.meta.env.DEV) Object.assign(window, { game: { press, get: () => ({ mode, far, fish, y, air, next: things.filter((a) => a.kind !== 'fish' && a.x > CAT - 20).sort((a, c) => a.x - c.x)[0], roof: roofs.find((r) => r.x + r.w > CAT - 20), speed }) } })
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); el.removeEventListener('pointerdown', press) }
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); on.removeEventListener('pointerdown', hit); pad.busy = false }
   }, [])
   return <canvas ref={canvas} width={W * 2} height={H * 2} role="img" aria-label="Rooftop Cat, a jumping game. Press space to jump." />
 }
