@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
@@ -11,7 +11,7 @@ import { SpotCtx } from './Hotspot'
 import type { useLight } from './Screens'
 
 /* The TV's picture on a phone. A web page laid over the room can lag behind the 3D picture there, so the menu and the game are painted on the TV itself.
-   Only a video has to stay a web player: it lies flat over the TV while you look at it, and gives way to its poster while the view moves. */
+   Only a video has to stay a web player: it lies on the TV while you look at it, and gives way to its poster while the view moves. */
 const W = 960, H = 540, S = 1.5, TW = 1.8, TH = (TW * H) / W
 type Hit = { x: number; y: number; w: number; h: number; go: () => void }
 const canvasMap = (s: number) => {
@@ -105,22 +105,28 @@ function GamePicture() {
   return <mesh position={[0, 0, 0.001]} raycast={() => null}><planeGeometry args={[TW, TH]} /><meshBasicMaterial map={map} toneMapped={false} /></mesh>
 }
 
-/** a web player, flat, in the largest upright box inside the TV's picture as it is on the screen now */
-const v = new THREE.Vector3()
+/** A web player, bent to the four corners of the TV as they are on the screen now, from any side. While the view moves it stays away: a phone draws it a moment later than the room. */
+const PW = 640, PH = 360, v = new THREE.Vector3()
+/** the matrix that lays a PW x PH page on four corners: top left, top right, bottom right, bottom left */
+function bend([a, b, c, d]: number[][]) {
+  const dx1 = b[0] - c[0], dx2 = d[0] - c[0], sx = a[0] - b[0] + c[0] - d[0], dy1 = b[1] - c[1], dy2 = d[1] - c[1], sy = a[1] - b[1] + c[1] - d[1]
+  const q = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / q, h = (dx1 * sy - sx * dy1) / q
+  const m = [(b[0] - a[0] + g * b[0]) / PW, (b[1] - a[1] + g * b[1]) / PW, 0, g / PW, (d[0] - a[0] + h * d[0]) / PH, (d[1] - a[1] + h * d[1]) / PH, 0, h / PH, 0, 0, 1, 0, a[0], a[1], 0, 1]
+  return m.every(Number.isFinite) ? `matrix3d(${m.map((n) => n.toFixed(9)).join(',')})` : ''
+}
+const nowhere = () => [0, 0]
 function Player({ show, still, children }: { show: boolean; still: (moving: boolean) => void; children: React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null), was = useRef([0, 0, 0, 0]), at = useRef(0), told = useRef(false)
+  const box = useRef<HTMLDivElement>(null), here = useRef<THREE.Group>(null), was = useRef<number[]>([]), at = useRef(performance.now()), told = useRef<boolean | null>(null)
   useEffect(() => () => still(false), [still])
-  const calc = useCallback((o: THREE.Object3D, cam: THREE.Camera, { width: w, height: h }: { width: number; height: number }) => {
-    const p = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, y]) => { v.set((x * TW) / 2, (y * TH) / 2, 0).applyMatrix4(o.matrixWorld).project(cam); return [((v.x + 1) * w) / 2, ((1 - v.y) * h) / 2] })
-    const x0 = Math.max(p[0][0], p[2][0]), x1 = Math.min(p[1][0], p[3][0]), y0 = Math.max(p[0][1], p[1][1]), y1 = Math.min(p[2][1], p[3][1])
-    const now = [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)], t = performance.now(), el = box.current
-    if (now.some((n, i) => Math.abs(n - was.current[i]) > 0.5)) at.current = t
-    const far = Math.max(...now.map((n, i) => Math.abs(n - was.current[i])))
+  useFrame(({ camera, size }) => {
+    const p = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => { v.set((x * TW) / 2, (y * TH) / 2, 0).applyMatrix4(here.current!.matrixWorld).project(camera); return [((v.x + 1) * size.width) / 2, ((1 - v.y) * size.height) / 2, v.z] })
+    const now = p.flat(), t = performance.now(), far = Math.max(...now.map((n, i) => (i % 3 === 2 ? 0 : Math.abs(n - (was.current[i] ?? 1e6)))))
     was.current = now
-    if (el) { el.style.width = `${now[2]}px`; el.style.height = `${now[3]}px` }
-    const moving = far > 0.5 || t - at.current < 160
-    if (moving !== told.current) { told.current = moving; queueMicrotask(() => still(moving)) }
-    return [x0, y0]
-  }, [still])
-  return <Html calculatePosition={calc} zIndexRange={[12, 5]} style={{ pointerEvents: show ? 'auto' : 'none' }}><div ref={box} className="dev player" style={{ opacity: show ? 1 : 0 }}>{children}</div></Html>
+    const behind = p.some((q) => q[2] > 1)
+    if (far > 0.3 || behind) at.current = t
+    if (box.current && far > 0.01 && !behind) box.current.style.transform = bend(p)
+    const moving = t - at.current < 120
+    if (moving !== told.current) { told.current = moving; still(moving) }
+  })
+  return <group ref={here}><Html calculatePosition={nowhere} zIndexRange={[12, 5]} style={{ pointerEvents: 'none' }}><div ref={box} className="dev player" style={{ width: PW, height: PH, opacity: show ? 1 : 0, pointerEvents: show ? 'auto' : 'none' }}>{children}</div></Html></group>
 }

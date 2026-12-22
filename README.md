@@ -18,7 +18,7 @@ My digital room, in 3D. Look around, click on things, and get to know me from th
 | The living room | The cat |
 |---|---|
 | ![The living room](docs/screenshots/living.jpg) | ![The cat](docs/screenshots/cat.jpg) |
-| Click a place to walk there. Click the sofa to sit down. | Click it to come closer, then pet it. It meows and purrs. |
+| Click a place to walk there, or double-click the floor to stand exactly there. Drag to look around, scroll or pinch to get closer. Click the sofa to sit down. | Click it to come closer, then pet it. It meows and purrs. |
 
 | Chess | Rooftop Cat |
 |---|---|

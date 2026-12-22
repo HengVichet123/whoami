@@ -10,6 +10,7 @@ import { AREA_LIGHTS, SOFT, Bathroom, Bedroom, CeilingLamp, Door, DOORS, DoorWal
 import ChessTable from './ChessTable'
 import { LightClock } from './light'
 import { TV } from './Screens'
+import { useMusic } from './music'
 import { useTV } from './tv'
 import Desk from './Desk'
 import Drawers from './Drawers'
@@ -507,7 +508,7 @@ const stand = (v: View, narrow: boolean): Stand => {
 /* the kitchen wall behind you is close: step back to the table to look at it */
 const BACK: Partial<Record<Area, Omit<Stand, 'v'>[]>> = { kitchen: [{ at: new THREE.Vector3(4.6, 1.5, -1.35), yaw: Math.PI, pitch: -0.12, far: 4 }] }
 /** where you stand and look when turned `yaw` away from view `v`, and the view that is now in front of you */
-function around(v: View, narrow: boolean, yaw: number, pitch: number, pos: THREE.Vector3, look: THREE.Vector3): { v: View; yaw: number } {
+function around(v: View, narrow: boolean, yaw: number, pitch: number, pos: THREE.Vector3, look: THREE.Vector3, at?: [number, number]): { v: View; yaw: number } {
   const me = stand(v, narrow), abs = me.yaw + yaw
   let p = me.pitch, far = me.far, face = { v, yaw }
   pos.copy(me.at)
@@ -520,13 +521,14 @@ function around(v: View, narrow: boolean, yaw: number, pitch: number, pos: THREE
     const best = own.map((s) => ({ v: s.v, yaw: wrap(abs - s.yaw) })).sort((x, y) => Math.abs(x.yaw) - Math.abs(y.yaw))[0]
     if (best.v !== v && Math.abs(best.yaw) < Math.abs(wrap(yaw)) - 0.1) face = best
   }
+  if (at) pos.set(at[0], 1.5, at[1])
   p = clamp(p + pitch, -1.25, 1.2)
   look.set(-Math.sin(abs) * Math.cos(p), Math.sin(p), -Math.cos(abs) * Math.cos(p)).multiplyScalar(far).add(pos)
   return face
 }
 
 const UP = new THREE.Vector3(0, 1, 0)
-type Turn = React.MutableRefObject<{ view: View; yaw: number; pitch: number; zoom: number; time: number }> // turned away from `view`; zoom = how much closer, 1 = not; time = of the last drag
+type Turn = React.MutableRefObject<{ view: View; yaw: number; pitch: number; zoom: number; time: number; at?: [number, number]; walk?: number }> // at = the spot on the floor you walked to (x, z), walk = when; turned away from `view`; zoom = how much closer, 1 = not; time = of the last drag
 function Rig({ narrow, touch, turned, view, story, face }: { face: (v: View) => void; turned: Turn; touch: boolean; narrow: boolean; view: View; story: string | null }) {
   useOnlyVisible()
   const was = useRef(VIEWS[view].area)
@@ -540,7 +542,7 @@ function Rig({ narrow, touch, turned, view, story, face }: { face: (v: View) => 
   const frame = useRef(0)
   useEffect(() => { gl.shadowMap.autoUpdate = false }, [gl])
   useFrame(() => { if (frame.current++ % (touch ? 6 : 3) === 0) gl.shadowMap.needsUpdate = true })
-  const { id: trailer } = useTV(), focus = view === 'sofa' && (story === 'game' || (!story && !!trailer)) // sitting on the sofa with something on the TV: stay seated, look only at the TV
+  const { playing: song } = useMusic(), { id: trailer } = useTV(), focus = view === 'sofa' && (story === 'game' || (!story && !!trailer)) // sitting on the sofa with something on the TV: stay seated, look only at the TV
   const near = useMemo(() => (story && story !== 'game' ? pose(STORIES[story], narrow) : null), [story, narrow])
   const pos = useMemo(() => new THREE.Vector3(), [])
   const look = useMemo(() => new THREE.Vector3(), [])
@@ -553,16 +555,16 @@ const area = VIEWS[w.view].area
     // a very slow drift (a few millimetres) so the room never looks like a still picture
     if (near) pos.copy(near.from)
     else {
-      const f = around(w.view, narrow, w.yaw, w.pitch, pos, look)
+      const f = around(w.view, narrow, w.yaw, w.pitch, pos, look, w.at)
       if (f.v !== w.view) { w.view = f.v; w.yaw = f.yaw; face(f.v) }
     }
-    const sway = near ? 0.4 : 1
+    const sway = touch && (trailer || song) ? 0 : near ? 0.4 : 1 // a video on a phone's TV needs a still view
     pos.x += Math.sin(t * 0.13) * 0.015 * sway; pos.y += Math.sin(t * 0.21) * 0.008 * sway
     if (near) look.copy(near.look)
     if (focus) look.set(2.9, 1.84, -0.6)
     const eye = camera as THREE.PerspectiveCamera, fov = focus ? (narrow ? 2 * THREE.MathUtils.radToDeg(Math.atan(0.205 / eye.aspect)) : 25) : closer(narrow ? 72 : 55, story ? 1 : w.zoom)
     if (Math.abs(eye.fov - fov) > 0.01) { eye.fov += (fov - eye.fov) * (first.current ? 1 : 1 - Math.exp(-dt * (!story && performance.now() - w.time < 1500 ? 11 : 3.2))); eye.updateProjectionMatrix() }
-    const k = first.current ? 1 : 1 - Math.exp(-dt * (!story && performance.now() - w.time < 1500 ? 11 : 3.2))
+    const k = first.current ? 1 : 1 - Math.exp(-dt * (w.walk && performance.now() - w.walk < 1300 ? 4 : !story && performance.now() - w.time < 1500 ? 11 : 3.2))
     first.current = false
     camera.position.lerp(pos, k)
     aim.lerp(look, k)
@@ -608,19 +610,30 @@ function grab(e: MouseEvent, camera: THREE.Camera, scene: THREE.Scene, el: HTMLE
   return direct ? null : (best as (() => void) | null)
 }
 
+/** The free spot nearest to a point on the floor, on the line to where you stand: nothing above it, and room for your shoulders. */
+type Spot = React.MutableRefObject<((p: THREE.Vector3) => [number, number] | null) | null>
+function freeSpot(p: THREE.Vector3, camera: THREE.Camera, scene: THREE.Scene): [number, number] | null {
+  const seen = (o: THREE.Object3D | null): boolean => !o || (o.visible && seen(o.parent)), ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3()
+  const solid: THREE.Object3D[] = []
+  scene.traverse((m) => { if ((m as THREE.Mesh).isMesh && !m.userData.reach && seen(m)) solid.push(m) })
+  const hit = (far: number) => { ray.set(o, d); ray.far = far; return ray.intersectObjects(solid, false)[0] }
+  const free = (x: number, z: number) => {
+    for (const [a, b] of [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]]) { o.set(x + a, 1.75, z + b); d.set(0, -1, 0); const h = hit(3); if (!h || h.point.y > 0.06) return false }
+    for (let i = 0; i < 8; i++) { o.set(x, 1.5, z); d.set(Math.cos((i * Math.PI) / 4), 0, Math.sin((i * Math.PI) / 4)); if (hit(0.4)) return false }
+    return true
+  }
+  const dx = camera.position.x - p.x, dz = camera.position.z - p.z, far = Math.hypot(dx, dz)
+  for (let s = 0; s < far - 0.1; s += 0.12) { const x = p.x + (dx / far) * s, z = p.z + (dz / far) * s; if (free(x, z)) return [x, z] }
+  return null
+}
+
 /** Which place did the visitor click? The first solid thing under the pointer decides. */
-type Where = React.MutableRefObject<((e: MouseEvent) => View | (() => void) | null) | null>
-function Walk({ where, area }: { where: Where; area: Area }) {
+type Where = React.MutableRefObject<((e: MouseEvent) => View | (() => void) | { floor: THREE.Vector3; to: View } | null) | null>
+function Walk({ where, area, spot }: { where: Where; area: Area; spot: Spot }) {
   const { camera, gl, scene } = useThree()
   finger.small = (e, hit) => grab(e, camera, scene, gl.domElement, hit)
-  where.current = (e) => {
-    const small = TOUCH ? grab(e, camera, scene, gl.domElement) : null
-    if (small) return small
-    const b = gl.domElement.getBoundingClientRect(), ray = new THREE.Raycaster()
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), camera)
-    const seen = (o: THREE.Object3D | null): boolean => !o || (o.visible && seen(o.parent))
-    const p = ray.intersectObject(scene, true).find((h) => (h.object as THREE.Mesh).isMesh && seen(h.object))?.point
-    if (!p) return null
+  spot.current = (p) => freeSpot(p, camera, scene)
+  const place = (p: THREE.Vector3): View => {
     if (area === 'kitchen') return p.x < 4.6 || p.z < -1.4 || p.z > 2.75 ? 'kitchendoor' : 'kitchen'
     if (area === 'bath') return p.x > -3.5 ? 'bathdoor' : 'sink'
     if (area === 'bed') return p.z > 0.9 ? 'closet' : p.x > -3.2 ? 'beddoor' : 'bed'
@@ -631,6 +644,17 @@ function Walk({ where, area }: { where: Where; area: Area }) {
     const x = p.x - 0.15, z = p.z - 0.1 // the open floor: the side it is on
     return Math.abs(x) > Math.abs(z) ? (x > 0 ? 'desk' : 'left') : z > 0 ? 'right' : 'window'
   }
+  where.current = (e) => {
+    const small = TOUCH ? grab(e, camera, scene, gl.domElement) : null
+    if (small) return small
+    const b = gl.domElement.getBoundingClientRect(), ray = new THREE.Raycaster()
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), camera)
+    const seen = (o: THREE.Object3D | null): boolean => !o || (o.visible && seen(o.parent))
+    const p = ray.intersectObject(scene, true).find((h) => (h.object as THREE.Mesh).isMesh && seen(h.object))?.point
+    if (!p) return null
+    const to = place(p)
+    return p.y < 0.05 ? { floor: p, to } : to
+  }
   return null
 }
 
@@ -639,12 +663,12 @@ function Dust({ day }: { day: number }) {
   return <Sparkles count={40} scale={[1.6, 0.8, 0.9]} position={[0.1, 1.1, -1.75]} size={1.4} speed={0.2} opacity={0.45 * day} color="#fff6dc" noise={0.5} />
 }
 
-function Scene({ face, touch, turned, where, sit, soft, spot, put, day, white, lit, narrow, view, story, close, open, go }: { face: (v: View) => void; touch: boolean; turned: Turn; where: Where; soft: boolean; spot: string; put: () => void; sit: () => void; go: (to: Area) => void; open: (id: string) => void; day: number; white: boolean; lit: Record<Area, boolean>; narrow: boolean; view: View; story: string | null; close: () => void }) {
+function Scene({ walkTo, face, touch, turned, where, sit, soft, spot, put, day, white, lit, narrow, view, story, close, open, go }: { walkTo: Spot; face: (v: View) => void; touch: boolean; turned: Turn; where: Where; soft: boolean; spot: string; put: () => void; sit: () => void; go: (to: Area) => void; open: (id: string) => void; day: number; white: boolean; lit: Record<Area, boolean>; narrow: boolean; view: View; story: string | null; close: () => void }) {
   const { glasses, setActive } = useContext(SpotCtx)
   const area = VIEWS[view].area, room = lit.main, seen = (a: Area) => area === a
   return (
     <>
-      <Walk where={where} area={area} />
+      <Walk where={where} area={area} spot={walkTo} />
       <Rig touch={touch} turned={turned} narrow={narrow} view={view} story={story} face={face} />
       <Lights day={day} area={area} low={area === 'bed' && !lit.bed && !soft ? 0.34 : 0.08} />
       <Glasses on={glasses} spot={spot} area={area} put={put} />
@@ -814,7 +838,20 @@ export default function Room3D() {
     setView((v) => near4(v, d))
   }
 
-  const where: Where = useRef(null)
+  const where: Where = useRef(null), walkTo: Spot = useRef(null), tapped = useRef({ t: 0, x: 0, y: 0, wait: 0 })
+  const visit = (to: View) => { if (moving.current) return; if (to === view && turned.current.at) turned.current = { view, yaw: 0, pitch: 0, zoom: 1, time: 0 }; setView(to) }
+  /** twice on the floor: walk to that spot and keep looking the same way. Once: go to that side of the room. */
+  const onFloor = (e: MouseEvent, p: THREE.Vector3, to: View) => {
+    const l = tapped.current, twice = e.timeStamp - l.t < 380 && Math.hypot(e.clientX - l.x, e.clientY - l.y) < 40
+    clearTimeout(l.wait); tapped.current = { t: twice ? 0 : e.timeStamp, x: e.clientX, y: e.clientY, wait: twice ? 0 : window.setTimeout(() => visit(to), 390) }
+    if (!twice || moving.current) return
+    const at = walkTo.current?.(p)
+    if (!at) return
+    const w = turned.current, yaw = stand(w.view, narrow).yaw + w.yaw
+    const best = ringOf(w.view).map((v) => ({ v, yaw: wrap(yaw - stand(v, narrow).yaw) })).sort((x, y) => Math.abs(x.yaw) - Math.abs(y.yaw))[0] // standing up from the sofa too
+    turned.current = { view: best.v, yaw: best.yaw, pitch: alone(w.view) ? 0 : w.pitch * 0.3, zoom: 1, time: 0, at, walk: performance.now() }
+    setView(best.v)
+  }
   const sit = () => { setActive(null); setStory(null); setView((v) => (v === 'sofa' ? 'right' : 'sofa')) }
   const keys = useRef({ story, area, go }); keys.current = { story, area, go }
   useEffect(() => { // runs after the room has handled the same event
@@ -861,17 +898,20 @@ export default function Room3D() {
           camera={{ position: [0.35, 1.48, 0.75], fov: narrow ? 72 : 55, near: 0.05, far: 400 }}
           gl={{ antialias: true }}
           onPointerMissed={(e) => {
+            if (e.type !== 'click') return // a double click also comes as two clicks
+            window.clearTimeout(tapped.current.wait)
             setActive(null)
             if (story) { if (story !== 'chess' && !(TOUCH && story === 'game')) setStory(null); return } // a click next to it: step back, or put it down
             const to = last.put === e.timeStamp ? null : where.current?.(e)
             if (typeof to === 'function') { to(); return }
-            if (to && !moving.current) setView(to) // a click on a place: go there
+            if (to && typeof to === 'object') { onFloor(e, to.floor, to.to); return }
+            if (to) visit(to) // a click on a place: go there
           }}
           aria-hidden="true"
         >
           {touch && <PerformanceMonitor bounds={() => [28, 60]} onDecline={() => setSharp(1)} />}
           <Suspense fallback={null}>
-            <Scene face={(v) => { if (!moving.current) setView(v) }} touch={touch} turned={turned} where={where} sit={sit} soft={sleep} spot={spot} put={() => { setActive(null); setNudge(0); setGlasses(true) }} day={day} white={white} lit={lit} go={go} narrow={narrow} view={view} story={story} close={() => setStory(null)} open={fire} />
+            <Scene walkTo={walkTo} face={(v) => { if (!moving.current) setView(v) }} touch={touch} turned={turned} where={where} sit={sit} soft={sleep} spot={spot} put={() => { setActive(null); setNudge(0); setGlasses(true) }} day={day} white={white} lit={lit} go={go} narrow={narrow} view={view} story={story} close={() => setStory(null)} open={fire} />
           </Suspense>
         </Canvas>
       </SpotCtx.Provider>

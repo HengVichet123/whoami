@@ -9,6 +9,7 @@ export default function Near({ at, place, z, children }: { at: [number, number, 
   const box = useRef<HTMLDivElement>(null)
   const calc = useCallback((o: THREE.Object3D, cam: THREE.Camera, { width: W, height: H }: { width: number; height: number }) => {
     v.setFromMatrixPosition(o.matrixWorld).project(cam)
+    if ((place === 'here' || place === 'below') && (v.z > 1 || Math.abs(v.x) > 1.15 || Math.abs(v.y) > 1.3)) return [-9999, 0] // the device is out of sight
     const w = box.current?.offsetWidth ?? 300, h = box.current?.offsetHeight ?? 200, tall = H > W
     let x = ((v.x + 1) * W) / 2, y = ((1 - v.y) * H) / 2
     if (place !== 'here') { if (!tall) { x = W; y = H / 2 + 26 } else if (place === 'low') { x = W / 2; y = H } else y += h / 2 }
