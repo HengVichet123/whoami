@@ -133,8 +133,8 @@ body { background: #1d2230; font-family: Jost, system-ui, sans-serif; overflow: 
 .r3-turn.show, .r3-turn.show:hover { background: none; }
 
 /* through a door: eyes closed for a moment. In the other rooms the screens of the living room are behind a wall. */
-.r3-blink { position: fixed; inset: 0; z-index: 38; background: #07090d; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
-.r3-blink.on { opacity: 1; }
+.r3-blink { position: fixed; inset: 0; z-index: 38; background: #07090d; opacity: 0; pointer-events: none; transition: opacity 0.5s ease-out; }
+.r3-blink.on { opacity: 1; pointer-events: auto; transition: opacity 0.34s ease-in; }
 .r3.elsewhere .dev { visibility: hidden; pointer-events: none; }
 .r3.elsewhere .dev * { visibility: hidden; pointer-events: none; }
 
@@ -159,12 +159,7 @@ body { background: #1d2230; font-family: Jost, system-ui, sans-serif; overflow: 
 .touch .holo-x { width: 52px; height: 52px; top: 2px; right: 2px; font-size: 20px; }
 .touch .holo.chess { width: min(330px, calc(100vw - 24px)); padding: 14px 16px; } .touch .holo.chess p { margin: 0; } .touch .holo.chess .holo-links > * { flex: 1; padding: 10px 8px; }
 .touch .map-note button { width: 52px; height: 52px; font-size: 20px; }
-/* the TV seen from close by: 960 pixels of TV are about 390 pixels of phone */
-.touch .tabs { height: 128px; padding: 0; gap: 0; } .touch .tabs button { flex: 1; height: 128px; font-size: 46px; }
-.touch .tv-list { height: 412px; padding: 10px 22px; gap: 14px 16px; } .touch .tv-list button { font-size: 0; gap: 0; } .touch .tv-list .poster { aspect-ratio: auto; height: 184px; }
-.touch .now:not(.big) { display: none; }
-.touch .tv:not(.full) .now.big { visibility: hidden; } .touch .dev ol.songs { top: 140px; left: 20px; right: 20px; grid-template-columns: 1fr 1fr; gap: 10px; }
-.touch .songs button { height: 122px; background: #1a1f29; } .touch .songs .sel { background: #2f3747; } .touch .songs strong { font-size: 36px; } .touch .songs span { font-size: 26px; }
+.player { overflow: hidden; background: #000; transition: opacity 0.15s; } .player iframe { display: block; width: 100%; height: 100%; border: 0; }
 @media (max-aspect-ratio: 1/1) {
   /* the arrows are at the bottom, near the thumbs, and leave the room free */
   .r3-turn.show { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: none; padding: 0 16px; }

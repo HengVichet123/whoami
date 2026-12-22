@@ -21,11 +21,11 @@ function beep(from: number, to: number, len: number, type: OscillatorType = 'tri
   o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len)
 }
 
-export default function Game() {
-  const canvas = useRef<HTMLCanvasElement>(null)
+/** plays on a canvas; sharp = its pixels per unit of the game */
+export function useGame(canvas: () => HTMLCanvasElement, sharp: number) {
   useEffect(() => {
-    const el = canvas.current!, g = el.getContext('2d')!
-    g.scale(2, 2)
+    const el = canvas(), g = el.getContext('2d')!
+    g.setTransform(sharp, 0, 0, sharp, 0, 0)
     let mode: 'ready' | 'run' | 'over' = 'ready', best = 0
     try { best = Number(localStorage.getItem(KEY)) || 0 } catch { /* no storage: the best score lasts until the page closes */ }
     let y = FLOOR, vy = 0, air = 0, speed = 330, far = 0, fish = 0, t = 0, squash = 0, ended = 0, shake = 0, roofs: Roof[] = [], things: Thing[] = [], bits: Bit[] = [], newBest = false
@@ -155,6 +155,10 @@ export default function Game() {
     on.addEventListener('pointerdown', hit)
     if (import.meta.env.DEV) Object.assign(window, { game: { press, get: () => ({ mode, far, fish, y, air, next: things.filter((a) => a.kind !== 'fish' && a.x > CAT - 20).sort((a, c) => a.x - c.x)[0], roof: roofs.find((r) => r.x + r.w > CAT - 20), speed }) } })
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); on.removeEventListener('pointerdown', hit); pad.busy = false }
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+}
+export default function Game() {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useGame(() => canvas.current!, 2)
   return <canvas ref={canvas} width={W * 2} height={H * 2} role="img" aria-label="Rooftop Cat, a jumping game. Press space to jump." />
 }

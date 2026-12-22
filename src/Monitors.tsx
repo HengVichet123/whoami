@@ -17,8 +17,7 @@ export function ScreenButton({ position }: { position: [number, number, number] 
     <group position={position}>
       <Hotspot id="screens" hint={on ? 'Turn the monitors off' : 'Turn the monitors on'} label={[0, -0.05, 0.02]} act={() => { awake = !awake; watch.forEach((f) => f()) }}>
         <Reach size={[0.06, 0.045, 0.02]} />
-        {/* small and round, under the right corner of the middle monitor */}
-        <mesh position={[0, 0.003, -0.008]} castShadow><boxGeometry args={[0.034, 0.03, 0.012]} /><meshStandardMaterial color="#101115" roughness={0.4} /></mesh>
+        {/* small and round, on the neck of the middle monitor */}
         <group rotation={[Math.PI / 2, 0, 0]} position={[0, 0, on ? -0.001 : 0.001]}>
           <mesh><cylinderGeometry args={[0.0105, 0.0105, 0.005, 32]} /><meshStandardMaterial color="#2c3037" metalness={0.6} roughness={0.3} /></mesh>
         </group>

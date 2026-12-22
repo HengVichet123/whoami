@@ -102,15 +102,14 @@ export function FrontDoor({ position, turn }: { position: V; turn: number }) {
   )
 }
 
-/** a door between the living room and a small room; it swings away from you. Its +x side is the living room */
-export function Door({ id, area, open, go }: { id: 'bed' | 'bath' | 'kitchen'; area: Area; open: boolean; go: () => void }) {
-  const { x, z, side, name } = DOORS[id], leaf = useRef<THREE.Group>(null), away = area === 'main' ? 1 : -1
-  useFrame((_, dt) => { const g = leaf.current!; g.rotation.y += ((open ? away * 1.45 : 0) - g.rotation.y) * (1 - Math.exp(-dt * 6)) })
+/** a door between the living room and a small room. Its +x side is the living room */
+export function Door({ id, area, go }: { id: 'bed' | 'bath' | 'kitchen'; area: Area; go: () => void }) {
+  const { x, z, side, name } = DOORS[id], away = area === 'main' ? 1 : -1
   return (
     <group position={[x, 0, z]} rotation={[0, side > 0 ? 0 : Math.PI, 0]}>
       <Frame />
       <Hotspot id={`door-${id}`} hint={area === 'main' ? `Go to the ${name}` : 'Back to the living room'} label={[away * 0.15, 1.5, 0]} act={go}>
-        <group ref={leaf} position={[0, 0, DW / 2 - 0.008]}>
+        <group position={[0, 0, DW / 2 - 0.008]}>
           {id === 'bed' && <>
             <Stickers at={[0.0232, 1.46, -DW / 2 + 0.008]} turn={[0, Math.PI / 2, 0]} set={[['cat', -0.14, 0.22, 0.1, 0.12], ['who', 0.09, 0.27, 0.13, -0.06], ['planet', -0.02, 0.07, 0.1, 0.1], ['bolt', 0.17, 0.09, 0.075, -0.2], ['smile', -0.19, 0.02, 0.07, -0.15], ['cube', 0.1, -0.12, 0.08, 0.14], ['pad', -0.1, -0.16, 0.095, -0.12], ['star', 0.2, -0.27, 0.06, 0.25]]} />
             <Stickers at={[-0.0232, 1.5, -DW / 2 + 0.008]} turn={[0, -Math.PI / 2, 0]} set={[['moon', 0.02, 0.18, 0.12, 0.08], ['star', -0.13, 0.25, 0.06, -0.2], ['star', 0.15, 0.06, 0.045, 0.3], ['fish', -0.1, 0.02, 0.085, 0.12], ['heart', 0.12, -0.12, 0.06, -0.14]]} />

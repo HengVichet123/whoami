@@ -498,6 +498,7 @@ const near4 = (v: View, d: number) => { const ring = ringOf(v); return ring[(rin
 
 /* Looking around: drag, with the mouse or a finger. The views of a room form one full circle: while you turn, you glide from one standing place to the next. */
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2)), clamp = THREE.MathUtils.clamp
+const closer = (fov: number, zoom: number) => 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) / zoom)), MAX = 2.6
 type Stand = { v: View; at: THREE.Vector3; yaw: number; pitch: number; far: number }
 const stand = (v: View, narrow: boolean): Stand => {
   const w = VIEWS[v], at = new THREE.Vector3(...(narrow ? w.posNarrow : w.pos)), d = new THREE.Vector3(...((narrow && w.lookNarrow) || w.look)).sub(at)
@@ -525,16 +526,16 @@ function around(v: View, narrow: boolean, yaw: number, pitch: number, pos: THREE
 }
 
 const UP = new THREE.Vector3(0, 1, 0)
-type Turn = React.MutableRefObject<{ view: View; yaw: number; pitch: number; time: number }> // turned away from `view`; time = of the last drag
-function Rig({ narrow, touch, turned, view, story, leave, face }: { face: (v: View) => void; turned: Turn; touch: boolean; narrow: boolean; view: View; story: string | null; leave: Area | null }) {
+type Turn = React.MutableRefObject<{ view: View; yaw: number; pitch: number; zoom: number; time: number }> // turned away from `view`; zoom = how much closer, 1 = not; time = of the last drag
+function Rig({ narrow, touch, turned, view, story, face }: { face: (v: View) => void; turned: Turn; touch: boolean; narrow: boolean; view: View; story: string | null }) {
   useOnlyVisible()
-  const area = VIEWS[view].area, was = useRef(area)
+  const was = useRef(VIEWS[view].area)
   const { camera, gl, scene } = useThree()
   if (import.meta.env.DEV) Object.assign(window, { three: { gl, scene, camera, ray: new THREE.Raycaster() } })
   useEffect(() => { const t = setTimeout(() => void gl.compileAsync(scene, camera), 1500); return () => clearTimeout(t) }, [gl, scene, camera]) // get the other rooms ready while the visitor looks around
   const first = useRef(true)
-  useEffect(() => { if (turned.current.view !== view) turned.current = { view, yaw: 0, pitch: 0, time: 0 } }, [view, turned])
-  useEffect(() => { turned.current = { view: turned.current.view, yaw: 0, pitch: 0, time: 0 } }, [story, leave, turned])
+  useEffect(() => { if (turned.current.view !== view) turned.current = { view, yaw: 0, pitch: 0, zoom: 1, time: 0 } }, [view, turned])
+  useEffect(() => { turned.current = { view: turned.current.view, yaw: 0, pitch: 0, zoom: 1, time: 0 } }, [story, turned])
   // shadows move slowly, so they are redrawn on every third frame only (sixth on a phone)
   const frame = useRef(0)
   useEffect(() => { gl.shadowMap.autoUpdate = false }, [gl])
@@ -546,7 +547,8 @@ function Rig({ narrow, touch, turned, view, story, leave, face }: { face: (v: Vi
   const aim = useMemo(() => new THREE.Vector3(...VIEWS.desk.look), [])
   useFrame(({ clock }, dt) => {
     const w = turned.current
-    if (was.current !== area) { was.current = area; first.current = true } // in another room: no flight through the wall
+const area = VIEWS[w.view].area
+    if (was.current !== area) { was.current = area; first.current = true } // in another room: there at once, behind the black
     const t = clock.elapsedTime
     // a very slow drift (a few millimetres) so the room never looks like a still picture
     if (near) pos.copy(near.from)
@@ -558,13 +560,9 @@ function Rig({ narrow, touch, turned, view, story, leave, face }: { face: (v: Vi
     pos.x += Math.sin(t * 0.13) * 0.015 * sway; pos.y += Math.sin(t * 0.21) * 0.008 * sway
     if (near) look.copy(near.look)
     if (focus) look.set(2.9, 1.84, -0.6)
-    const eye = camera as THREE.PerspectiveCamera, fov = focus ? (narrow ? 2 * THREE.MathUtils.radToDeg(Math.atan(0.205 / eye.aspect)) : 25) : narrow ? 72 : 55
-    if (Math.abs(eye.fov - fov) > 0.01) { eye.fov += (fov - eye.fov) * (1 - Math.exp(-dt * 3.2)); eye.updateProjectionMatrix() }
-    if (leave) { // walking to the door
-      const d = DOORS[leave === 'main' ? (area as Exclude<Area, 'main'>) : leave], s = (area === 'main' ? 1 : -1) * d.side
-      pos.set(d.x + s * 0.75, 1.5, d.z); look.set(d.x - s * 2, 1.35, d.z)
-    }
-    const k = first.current ? 1 : 1 - Math.exp(-dt * (leave ? 4.2 : !story && performance.now() - w.time < 1500 ? 11 : 3.2))
+    const eye = camera as THREE.PerspectiveCamera, fov = focus ? (narrow ? 2 * THREE.MathUtils.radToDeg(Math.atan(0.205 / eye.aspect)) : 25) : closer(narrow ? 72 : 55, story ? 1 : w.zoom)
+    if (Math.abs(eye.fov - fov) > 0.01) { eye.fov += (fov - eye.fov) * (first.current ? 1 : 1 - Math.exp(-dt * (!story && performance.now() - w.time < 1500 ? 11 : 3.2))); eye.updateProjectionMatrix() }
+    const k = first.current ? 1 : 1 - Math.exp(-dt * (!story && performance.now() - w.time < 1500 ? 11 : 3.2))
     first.current = false
     camera.position.lerp(pos, k)
     aim.lerp(look, k)
@@ -641,19 +639,19 @@ function Dust({ day }: { day: number }) {
   return <Sparkles count={40} scale={[1.6, 0.8, 0.9]} position={[0.1, 1.1, -1.75]} size={1.4} speed={0.2} opacity={0.45 * day} color="#fff6dc" noise={0.5} />
 }
 
-function Scene({ face, touch, turned, where, sit, soft, spot, put, day, white, lit, narrow, view, story, close, open, leave, go }: { face: (v: View) => void; touch: boolean; turned: Turn; where: Where; soft: boolean; spot: string; put: () => void; sit: () => void; leave: Area | null; go: (to: Area) => void; open: (id: string) => void; day: number; white: boolean; lit: Record<Area, boolean>; narrow: boolean; view: View; story: string | null; close: () => void }) {
+function Scene({ face, touch, turned, where, sit, soft, spot, put, day, white, lit, narrow, view, story, close, open, go }: { face: (v: View) => void; touch: boolean; turned: Turn; where: Where; soft: boolean; spot: string; put: () => void; sit: () => void; go: (to: Area) => void; open: (id: string) => void; day: number; white: boolean; lit: Record<Area, boolean>; narrow: boolean; view: View; story: string | null; close: () => void }) {
   const { glasses, setActive } = useContext(SpotCtx)
-  const area = VIEWS[view].area, room = lit.main, seen = (a: Area) => area === a || leave === a
+  const area = VIEWS[view].area, room = lit.main, seen = (a: Area) => area === a
   return (
     <>
       <Walk where={where} area={area} />
-      <Rig touch={touch} turned={turned} narrow={narrow} view={view} story={story} leave={leave} face={face} />
+      <Rig touch={touch} turned={turned} narrow={narrow} view={view} story={story} face={face} />
       <Lights day={day} area={area} low={area === 'bed' && !lit.bed && !soft ? 0.34 : 0.08} />
       <Glasses on={glasses} spot={spot} area={area} put={put} />
       <Lamps soft={soft} playing={story === 'chess'} area={area} on={lit[area]} day={day} />
       <Sky day={day} />
       <City day={day} />
-      {(['bed', 'bath', 'kitchen'] as const).map((d) => <Zone key={d} shown={seen('main') || seen(d)}><Door id={d} area={area} open={!!leave && (leave === d || area === d)} go={() => go(area === 'main' ? d : 'main')} /></Zone>)}
+      {(['bed', 'bath', 'kitchen'] as const).map((d) => <Zone key={d} shown={seen('main') || seen(d)}><Door id={d} area={area} go={() => go(area === 'main' ? d : 'main')} /></Zone>)}
       <Zone shown={seen('kitchen')}><Kitchen on={lit.kitchen} /></Zone>
       <Zone shown={seen('bed')}><group position={[MOVE, 0, 0]}><Bedroom day={day} on={lit.bed} soft={soft} /></group></Zone>
       <Zone shown={seen('bath')}><group position={[MOVE, 0, 0]}><Bathroom on={lit.bath} /></group></Zone>
@@ -668,7 +666,7 @@ function Scene({ face, touch, turned, where, sit, soft, spot, put, day, white, l
         <Desk />
         <Monitor />
         <CodeMonitor />
-        <ScreenButton position={[0.405, 0.814, -2.158]} />
+        <ScreenButton position={[0, 0.797, -2.233]} />
         <Tower />
         <Shelves />
         {PERSON && <Person />}
@@ -693,7 +691,7 @@ function Scene({ face, touch, turned, where, sit, soft, spot, put, day, white, l
       <LightClock />
       <TV wait={story !== 'game' && waiting(story)} />
       <Pad held={story === 'game'} take={() => open('game')} drop={close} />
-      <Remote away={!!story || !!leave || area !== 'main'} />
+      <Remote away={!!story || area !== 'main'} />
       <group {...CHESS}>
       <Seat position={[2.03, 0, -0.4]} turn={Math.PI / 2 + 0.12} />
       <Hotspot id="chess">
@@ -734,22 +732,44 @@ export default function Room3D() {
   })
   const area = VIEWS[view].area
   const [sharp, setSharp] = useState(touch ? 1.5 : 2) // how sharp the picture is; a slow phone gets a softer one
-  const turned: Turn = useRef({ view, yaw: 0, pitch: 0, time: 0 }), still = useRef(false); still.current = !!story
+  const turned: Turn = useRef({ view, yaw: 0, pitch: 0, zoom: 1, time: 0 }), still = useRef(false); still.current = !!story
   useEffect(() => { // drag to look around; a click or a tap still uses things and walks
     let id = -1, x = 0, y = 0, x0 = 0, y0 = 0, drag = false, vx = 0, when = 0
     const root = document.documentElement
     const by = (dx: number, dy: number) => {
       const t = turned.current, k = touch ? 1.05 / Math.min(window.innerWidth, 600) : 1.7 / Math.max(window.innerWidth, 900), close = t.view === 'ask' || t.view === 'watch'
-      t.yaw += dx * k; t.pitch = clamp(t.pitch + dy * k * 0.8, -0.9, 0.9); t.time = performance.now()
+      t.yaw += (dx * k) / t.zoom; t.pitch = clamp(t.pitch + (dy * k * 0.8) / t.zoom, -0.9, 0.9); t.time = performance.now()
       if (close) t.yaw = clamp(t.yaw, -0.8, 0.8)
     }
+    // closer: the mouse wheel, or two fingers. What is under the mouse or between the fingers stays there.
+    const zoom = (by: number, cx: number, cy: number) => {
+      const t = turned.current, W = window.innerWidth, H = window.innerHeight, half = Math.tan(THREE.MathUtils.degToRad((W < H ? 72 : 55) / 2)), to = clamp(t.zoom * by, 1, MAX)
+      const u = ((cx / W) * 2 - 1) * half * (W / H), v = (1 - (cy / H) * 2) * half
+      t.yaw -= Math.atan(u / t.zoom) - Math.atan(u / to); t.pitch = clamp(t.pitch + Math.atan(v / t.zoom) - Math.atan(v / to), -0.9, 0.9)
+      t.zoom = to; t.time = performance.now()
+    }
+    const free = (e: Event) => !still.current && !(e.target as Element).closest?.('.lit, .holo, .map-note, .r3-turn, .r3-top, input')
+    const wheel = (e: WheelEvent) => { if (free(e)) zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -160, 160) * (e.ctrlKey ? 0.008 : 0.0018)), e.clientX, e.clientY); if (e.ctrlKey) e.preventDefault() }
+    const fingers = new Map<number, [number, number]>()
+    const wide = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 } }
+    let pinch: ReturnType<typeof wide> | null = null
     const down = (e: PointerEvent) => {
+      if (e.isPrimary) { fingers.clear(); pinch = null }
+      if (e.pointerType === 'touch' && free(e)) {
+        fingers.set(e.pointerId, [e.clientX, e.clientY])
+        if (fingers.size === 2) { pinch = wide(); id = -1; drag = true; setActive(null); e.stopPropagation(); return }
+      }
       if (!e.isPrimary) return
       drag = false; id = -1
       if (e.button !== 0 || still.current || (e.target as Element).closest?.('.lit, .holo, .map-note, .r3-turn, .r3-top, input')) return
       id = e.pointerId; x = x0 = e.clientX; y = y0 = e.clientY; vx = 0; when = e.timeStamp
     }
     const move = (e: PointerEvent) => {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY])
+      if (pinch && fingers.size === 2) {
+        const n = wide(); e.stopPropagation()
+        zoom(n.d / Math.max(20, pinch.d), n.x, n.y); by(n.x - pinch.x, n.y - pinch.y); pinch = n; return
+      }
       if (e.pointerId !== id) return
       if (e.pointerType === 'mouse' && !e.buttons) { up(e); return } // let go outside the window
       if (!drag) {
@@ -762,28 +782,31 @@ export default function Room3D() {
       by(dx, e.clientY - y); x = e.clientX; y = e.clientY; when = e.timeStamp
     }
     const up = (e: PointerEvent) => {
+      fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null
       if (e.pointerId !== id) return
       id = -1; root.classList.remove('drag')
       if (drag && e.timeStamp - when < 60) by(clamp(vx, -3, 3) * 130, 0) // glides on a little
     }
     const click = (e: MouseEvent) => { if (drag) { drag = false; e.stopPropagation(); e.preventDefault() } } // the end of a drag is not a click
-    const on = [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up], ['click', click]] as [string, EventListener][]
-    on.forEach(([n, f]) => window.addEventListener(n, f, true))
+    const on = [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up], ['click', click], ['wheel', wheel]] as [string, EventListener][]
+    on.forEach(([n, f]) => window.addEventListener(n, f, { capture: true, passive: false }))
     return () => on.forEach(([n, f]) => window.removeEventListener(n, f, true))
   }, [touch])
   const sleep = area !== 'main' && !on && !out
-  const [leave, setLeave] = useState<Area | null>(null), [dark, setDark] = useState(false), moving = useRef(false)
-  /** through a door: walk to it, close your eyes for a moment, open them in the other room */
+  const [dark, setDark] = useState(false), moving = useRef(false), veil = useRef<HTMLDivElement>(null)
+  /** through a door: the picture fades to black where you stand, and the other room fades in. Nothing moves while you can see it. */
   const go = (to: Area) => {
     if (moving.current) return
-    moving.current = true; setActive(null); setStory(null); setLeave(to)
-    setTimeout(() => setDark(true), 520)
-    setTimeout(() => {
-      setView(to === 'main' && area === 'kitchen' ? 'right' : ENTER[to]); setLeave(null); setOut(false)
+    moving.current = true; setActive(null); setDark(true)
+    const el = veil.current!, t0 = performance.now()
+    const shut = () => { // only when it is completely black
+      if (Number(getComputedStyle(el).opacity) < 0.999 && performance.now() - t0 < 3000) { requestAnimationFrame(shut); return }
+      setStory(null); setView(to === 'main' && area === 'kitchen' ? 'right' : ENTER[to]); setOut(false)
       let n = 0
-      const wait = () => { if (++n < 6) requestAnimationFrame(wait); else { setDark(false); moving.current = false } } // the first pictures of a new room can be slow
-      requestAnimationFrame(wait)
-    }, 860)
+      const ready = () => { if (++n < 10) requestAnimationFrame(ready); else { setDark(false); moving.current = false } } // light and shadows of the new room are ready before you see it
+      requestAnimationFrame(ready)
+    }
+    requestAnimationFrame(shut)
   }
   const turn = (d: -1 | 1) => {
     if (moving.current) return
@@ -848,7 +871,7 @@ export default function Room3D() {
         >
           {touch && <PerformanceMonitor bounds={() => [28, 60]} onDecline={() => setSharp(1)} />}
           <Suspense fallback={null}>
-            <Scene face={setView} touch={touch} turned={turned} where={where} sit={sit} soft={sleep} spot={spot} put={() => { setActive(null); setNudge(0); setGlasses(true) }} day={day} white={white} lit={lit} leave={leave} go={go} narrow={narrow} view={view} story={story} close={() => setStory(null)} open={fire} />
+            <Scene face={(v) => { if (!moving.current) setView(v) }} touch={touch} turned={turned} where={where} sit={sit} soft={sleep} spot={spot} put={() => { setActive(null); setNudge(0); setGlasses(true) }} day={day} white={white} lit={lit} go={go} narrow={narrow} view={view} story={story} close={() => setStory(null)} open={fire} />
           </Suspense>
         </Canvas>
       </SpotCtx.Provider>
@@ -867,7 +890,7 @@ export default function Room3D() {
         </button>
       )}
 
-      <div className={'r3-blink' + (dark ? ' on' : '')} aria-hidden="true" />
+      <div ref={veil} className={'r3-blink' + (dark ? ' on' : '')} aria-hidden="true" />
       <div className={'lens' + (glasses ? ' on' : '')} aria-hidden="true" />
       <div className="r3-top">
       {glasses ? (

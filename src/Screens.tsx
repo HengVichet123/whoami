@@ -9,6 +9,7 @@ import YouTube from './YouTube'
 import Game from './Game'
 import Near from './Near'
 import { TOUCH } from './touch'
+import TouchTV from './TouchTV'
 import { Hotspot, SpotCtx } from './Hotspot'
 import { Lit, Plane, Tube } from './GameLights'
 
@@ -146,7 +147,7 @@ function Menu() {
   )
 }
 export function TV({ wait }: { wait: boolean }) {
-  const s = useTV(), t = TRAILERS.find((x) => x.id === s.id), m = useMusic(), song = !t && !s.game && (s.tab === 'music' || m.playing), light = useLight('tv', wait), { lean } = useContext(SpotCtx)
+  const s = useTV(), t = TRAILERS.find((x) => x.id === s.id), m = useMusic(), song = !t && !s.game && (s.tab === 'music' || m.playing), light = useLight('tv', wait)
   const full = s.on && !t && !s.game && s.tab === 'music' && s.fill // the song fills the TV
   return (
     <group position={[2.9, 2.06, -0.6]} rotation={[0, -Math.PI / 2, 0]} scale={0.88}>{/* 73 inches */}
@@ -156,12 +157,14 @@ export function TV({ wait }: { wait: boolean }) {
         <RoundedBox args={[1.84, 1.055, 0.04]} radius={0.01} castShadow>{dark}</RoundedBox>
         <mesh position={[0.86, -0.517, 0.0205]}><circleGeometry args={[0.005, 12]} /><meshBasicMaterial color={s.on ? '#7fd88f' : '#ff4a3d'} toneMapped={false} /></mesh>
       </Hotspot>
+      {TOUCH ? <TouchTV wait={wait} light={light} /> : (
       <Page w={1.8} px={960} z={0.024} wait={wait || !light.can} dim={wait} sleep={wait}>
-        <section className={'dev tv' + (full ? ' full' : '')} aria-label="TV" {...light.screen} onClickCapture={(e) => { if (lean && !s.game && !(t && s.playing)) { e.stopPropagation(); e.preventDefault(); lean('watch') } }} onClick={() => { if (t || full) tv.ok() }}>
+        <section className={'dev tv' + (full ? ' full' : '')} aria-label="TV" {...light.screen} onClick={() => { if (t || full) tv.ok() }}>
           {s.on && (s.game ? <Game /> : t ? <YouTube key={t.id} id={t.id} title={`${t.name}, trailer`} controls={false} onReady={tv.ready} onInfo={tv.info} />
             : <Menu />)}
         </section>
       </Page>
+      )}
       <Speaker />
       {light.show && (
         <Panel3 at={[1.22, 0, 0.05]} below near={[0, -0.7, 0.05]} m={0.52} px={196} light={light.panel}>
